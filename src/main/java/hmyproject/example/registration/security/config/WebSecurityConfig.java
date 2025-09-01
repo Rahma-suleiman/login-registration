@@ -58,73 +58,132 @@ package hmyproject.example.registration.security.config;
 //         return provider;
 //     }
 
+// import org.springframework.context.annotation.Bean;
+// import org.springframework.context.annotation.Configuration;
+// import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+// import org.springframework.security.config.annotation.authentication.builders.AuthenticationManagerBuilder;
+// import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+// // import org.springframework.security.core.userdetails.UserDetailsService;
+// import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+// // import org.springframework.security.crypto.password.PasswordEncoder;
+// import org.springframework.security.web.SecurityFilterChain;
+
+// import hmyproject.example.registration.appUser.AppUserService;
+
+// import static org.springframework.security.config.Customizer.withDefaults;
+
+// import lombok.AllArgsConstructor;
+
+// @Configuration
+// @AllArgsConstructor
+// public class WebSecurityConfig {
+
+//     // inside AppUserService we implemented UserDetailsService,meaning we can use
+//     // AppUserService in
+//     // the WebSecurityConfig class inside our provider wea we passed
+//     // setUserDetailsService
+//     private final AppUserService appUserService;
+
+//     // we'll use BCryptPasswordEncoder in WebSecurityConfig class inside provide ie
+//     // setPasswordEncoder(BCryptPasswordEncoder)
+//     private final BCryptPasswordEncoder bCryptPasswordEncoder;
+
+//     // @Bean
+//     // @Override
+//     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+//         http
+//                 // When to Disable: For pure stateless APIs, especially when using token-based
+//                 // authentication (e.g., JWT).
+//                 // .csrf(csrf -> csrf.disable()) // Updated to use a lambda, this avoids
+//                 // deprecation issues in some versions
+//                 // When to Enable=> 1.If you are using sessions, cookies, and form-based
+//                 // login.2.For web applications where user interaction happens through forms.
+//                 // .csrf(csrf -> csrf) // Enable CSRF protection (the default behavior)
+
+//                 .csrf(withDefaults()) // CSRF enabled with default configuration
+//                 .authorizeHttpRequests(authorize -> authorize
+//                         .requestMatchers("/api/v*/registration/**").permitAll()
+//                         .anyRequest().authenticated())
+//                 .formLogin(form -> form.permitAll()); // Use form login
+
+//         return http.build();
+//     }
+
+//     // @Bean
+//     // @Override
+//     public AuthenticationManagerBuilder configureAuthenticationManager(AuthenticationManagerBuilder auth)
+//             throws Exception {
+//         auth.authenticationProvider(daoAuthenticationProvider());
+//         return auth;
+//     }
+
+//     @Bean
+//     public DaoAuthenticationProvider daoAuthenticationProvider() {
+//         DaoAuthenticationProvider provider = new DaoAuthenticationProvider();
+//         provider.setPasswordEncoder(bCryptPasswordEncoder); // comes from the class PasswordEncorder(so inject/pass it
+//                                                             // in here)
+//         provider.setUserDetailsService(appUserService); // since we implemented UserDetailsService in our AppUserService
+//                                                         // class, so we can use the class inour provider
+//         return provider;
+//     }
+
+// }
+
+
+
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
-import org.springframework.security.config.annotation.authentication.builders.AuthenticationManagerBuilder;
+import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-// import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-// import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 
 import hmyproject.example.registration.appUser.AppUserService;
-
-import static org.springframework.security.config.Customizer.withDefaults;
-
-import lombok.AllArgsConstructor;
+import lombok.RequiredArgsConstructor;
 
 @Configuration
-@AllArgsConstructor
+@RequiredArgsConstructor
 public class WebSecurityConfig {
 
-    // inside AppUserService we implemented UserDetailsService,meaning we can use
-    // AppUserService in
-    // the WebSecurityConfig class inside our provider wea we passed
-    // setUserDetailsService
     private final AppUserService appUserService;
-
-    // we'll use BCryptPasswordEncoder in WebSecurityConfig class inside provide ie
-    // setPasswordEncoder(BCryptPasswordEncoder)
     private final BCryptPasswordEncoder bCryptPasswordEncoder;
 
-    // @Bean
-    // @Override
+    /**
+     * Security filter chain - replaces configure(HttpSecurity)
+     */
+    @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
-                // When to Disable: For pure stateless APIs, especially when using token-based
-                // authentication (e.g., JWT).
-                // .csrf(csrf -> csrf.disable()) // Updated to use a lambda, this avoids
-                // deprecation issues in some versions
-                // When to Enable=> 1.If you are using sessions, cookies, and form-based
-                // login.2.For web applications where user interaction happens through forms.
-                // .csrf(csrf -> csrf) // Enable CSRF protection (the default behavior)
-
-                .csrf(withDefaults()) // CSRF enabled with default configuration
-                .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers("/api/v*/registration/**").permitAll()
-                        .anyRequest().authenticated())
-                .formLogin(form -> form.permitAll()); // Use form login
+            // CSRF enabled (default). Disable if using REST APIs only
+            .csrf(csrf -> csrf.disable())
+            .authorizeHttpRequests(auth -> auth
+                .requestMatchers("/api/v*/registration/**").permitAll()
+                .anyRequest().authenticated()
+            )
+            .formLogin(form -> form.permitAll());
 
         return http.build();
     }
 
-    // @Bean
-    // @Override
-    public AuthenticationManagerBuilder configureAuthenticationManager(AuthenticationManagerBuilder auth)
-            throws Exception {
-        auth.authenticationProvider(daoAuthenticationProvider());
-        return auth;
-    }
-
+    /**
+     * Authentication provider - replaces configure(AuthenticationManagerBuilder)
+     */
     @Bean
-    public DaoAuthenticationProvider daoAuthenticationProvider() {
+    public AuthenticationProvider authenticationProvider() {
         DaoAuthenticationProvider provider = new DaoAuthenticationProvider();
-        provider.setPasswordEncoder(bCryptPasswordEncoder); // comes from the class PasswordEncorder(so inject/pass it
-                                                            // in here)
-        provider.setUserDetailsService(appUserService); // since we implemented UserDetailsService in our AppUserService
-                                                        // class, so we can use the class inour provider
+        provider.setPasswordEncoder(bCryptPasswordEncoder);
+        provider.setUserDetailsService(appUserService);
         return provider;
     }
 
+    /**
+     * Authentication manager bean (needed for login, etc.)
+     */
+    @Bean
+    public AuthenticationManager authenticationManager(AuthenticationConfiguration config) throws Exception {
+        return config.getAuthenticationManager();
+    }
 }
